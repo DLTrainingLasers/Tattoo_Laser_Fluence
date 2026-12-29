@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tattoo Laser Fluence Calculator</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100dvh; padding: clamp(20px, 7vw, 64px) 16px; background: #e8f1f3; color: #142e39; font: 1rem/1.5 system-ui, sans-serif }
+main { max-width: 470px; margin: auto; overflow: hidden; border-radius: 22px; background: white; box-shadow: 0 16px 48px #123c4e19 }
+header { padding: 28px; color: white; background: #103440; border-bottom: 4px solid #54c9ba }
+.header-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(44px, 13vw, 72px); gap: 12px; align-items: start }
+.brand-mark { display: block; width: 100%; height: auto; border-radius: 9px; background: white }
+@media (max-width: 375px) { header { padding-inline: 16px } .header-row h1 { font-size: 1.4rem } }
+h1 { margin: 0; font-size: clamp(1.65rem, 7vw, 2.3rem); line-height: 1.12; letter-spacing: -.035em }
+header p { margin: 12px 0 0; color: #d3ecef }
+section { padding: 24px clamp(18px, 6vw, 28px) }
+label { display: block; font-weight: 650; margin-bottom: 6px; text-align: center }
+.field { position: relative; width: min(100%, 12rem); margin: 0 auto 18px }
+input { width: 100%; padding: 10px 68px 10px 13px; border: 1px solid #8099a1; border-radius: 10px; font: inherit; color: inherit; background: #f9fcfc; min-height: 46px }
+.unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #415e68; pointer-events: none }
+button { display: block; width: min(100%, 14rem); margin-inline: auto; min-height: 49px; border: 0; border-radius: 10px; background: #006456; color: white; font: inherit; font-weight: 700; cursor: pointer }
+:focus-visible { outline: 3px solid #157eac; outline-offset: 3px }
+output { display: block; width: min(100%, 22rem); margin: 20px auto 0; text-align: center; background: #e3f6f1; border-radius: 10px; color: #064b40; overflow-wrap: anywhere }
+output:empty { margin: 0 }
+output:not(:empty) { padding: 20px 16px }
+output[data-state="result"] { font-size: clamp(1.75rem, 7vw, 2.15rem); font-weight: 700 }
+output[data-state="error"] { background: #fff0e4; color: #803407 }
+.note { margin: 18px 0 0; font-size: .875rem; color: #415e68 }
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="header-row">
+<h1>Tattoo Laser<br>Fluence Calculator</h1>
+<svg class="brand-mark" viewBox="0 0 897 888" role="img" aria-label="DermaLase">
+  <path fill="#0074e0" d="M590 60C495 21 385 24 293 61 136 123 34 269 34 440c0 138 60 259 169 344-49-56-70-120-61-192 14-129 121-229 252-230 78-1 148 31 196 85Z"/>
+  <path fill="#090b64" d="M649 85c128 76 215 214 215 367 0 220-171 398-390 413 102-34 175-130 175-244Z"/>
+  <circle cx="395" cy="619" r="182" fill="none" stroke="#bdbdbd" stroke-width="49"/>
+</svg>
+</div>
+<p>For Q-switched and picosecond lasers</p>
+</header>
+<section>
+<form novalidate>
+<label for="energy">Pulse energy</label>
+<div class="field"><input id="energy" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="energy-unit"><span id="energy-unit" class="unit">Joules</span></div>
+<label for="diameter">Spot diameter</label>
+<div class="field"><input id="diameter" type="text" inputmode="decimal" autocomplete="off" required aria-describedby="diameter-unit"><span id="diameter-unit" class="unit">mm</span></div>
+<button type="submit">Calculate fluence</button>
+<output for="energy diameter" aria-live="polite" aria-atomic="true"></output>
+</form>
+<p class="note">Calculates average fluence for a circular spot. The 20 J/cm² check flags possible input errors.</p>
+</section>
+</main>
+<script>
+const form = document.querySelector('form');
+const energy = document.getElementById('energy');
+const diameter = document.getElementById('diameter');
+const output = document.querySelector('output');
+
+function readPositiveDecimal(input) {
+  const value = input.value.trim().replace(',', '.');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return NaN;
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : NaN;
+}
+
+function show(message, state) {
+  output.dataset.state = state;
+  output.textContent = message;
+}
+
+form.addEventListener('input', () => show('', ''));
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const joules = readPositiveDecimal(energy);
+  const mm = readPositiveDecimal(diameter);
+  if (!Number.isFinite(joules)) {
+    show('Enter a pulse energy greater than zero in Joules.', 'error');
+    energy.focus();
+    return;
+  }
+  if (!Number.isFinite(mm)) {
+    show('Enter a spot diameter greater than zero in mm.', 'error');
+    diameter.focus();
+    return;
+  }
+
+  const radiusCm = mm / 20;
+  const areaCm2 = Math.PI * radiusCm ** 2;
+  const fluence = joules / areaCm2;
+  if (fluence > 20) {
+    show('Fluence exceeds 20 J/cm². Check the energy in Joules and the spot diameter in mm, then try again.', 'error');
+    return;
+  }
+  if (!Number.isFinite(fluence) || fluence <= 0) {
+    show('Check both values and try again.', 'error');
+    return;
+  }
+  const formatted = fluence.toFixed(1);
+  show(formatted + ' J/cm²', 'result');
+});
+</script>
+</body>
+</html>
